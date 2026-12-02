@@ -8,7 +8,7 @@ const createSchema = z.object({
   title: z.string().min(1),
   description: z.string().min(1),
   category: z.string().min(1),
-  date: z.string().datetime(),
+  date: z.string().datetime({ offset: true }).transform((date) => new Date(date)),
   location: z.string().min(1),
   total_seats: z.number().int().positive(),
   price: z.number().nonnegative(),

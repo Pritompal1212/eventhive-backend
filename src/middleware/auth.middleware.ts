@@ -5,6 +5,17 @@ import { AppError } from "../utils/AppError.js";
 
 export type UserRole = "attendee" | "organizer";
 
+declare global {
+  namespace Express {
+    interface Request {
+      user?: {
+        id: number;
+        role: UserRole;
+      };
+    }
+  }
+}
+
 // roles is optional: auth() = any logged-in user, auth("organizer") = organizers only
 const auth = (...roles: UserRole[]) => {
   return (req: Request, _res: Response, next: NextFunction) => {
