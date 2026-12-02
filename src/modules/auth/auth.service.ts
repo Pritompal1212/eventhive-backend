@@ -1,6 +1,6 @@
 import bcrypt from "bcryptjs";
 import jwt, { type SignOptions } from "jsonwebtoken";
-import { env } from "../../config/env.js";
+import config from "../../config/env.js";
 import { pool } from "../../config/db.js";
 import { AppError } from "../../utils/AppError.js";
 import type { UserRole } from "../../middleware/auth.middleware.js";
@@ -64,9 +64,9 @@ async function login(input: LoginInput) {
   }
 
   const options: SignOptions = {
-    expiresIn: env.JWT_EXPIRES_IN as NonNullable<SignOptions["expiresIn"]>,
+    expiresIn: config.jwt_expires_in as NonNullable<SignOptions["expiresIn"]>,
   };
-  const token = jwt.sign({ id: user.id, role: user.role }, env.JWT_SECRET, options);
+  const token = jwt.sign({ id: user.id, role: user.role }, config.jwt_secret, options);
   return {
     token,
     user: { id: user.id, name: user.name, email: user.email, role: user.role },

@@ -1,5 +1,5 @@
 import type { PoolClient } from "pg";
-import { pool, withTransaction } from "../../config/db.js";
+import { pool } from "../../config/db.js";
 import type { AuthenticatedUser } from "../../middleware/auth.middleware.js";
 import { AppError } from "../../utils/AppError.js";
 
@@ -35,7 +35,9 @@ async function create(
   user: AuthenticatedUser,
   tickets: number,
 ): Promise<BookingRow> {
-  return withTransaction(async (client) => {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
     const event = await lockEvent(client, eventId);
     if (!event) throw new AppError(404, "Event not found");
     if (event.organizer_id === user.id) {
@@ -64,8 +66,18 @@ async function create(
     );
     const booking = result.rows[0];
     if (!booking) throw new Error("Booking creation returned no record");
+    await client.query("COMMIT");
     return booking;
-  });
+  } catch (error) {
+    try {
+      await client.query("ROLLBACK");
+    } catch (rollbackError) {
+      console.error("Booking creation rollback failed", rollbackError);
+    }
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 async function getMine(attendeeId: number) {
@@ -104,7 +116,9 @@ async function getMine(attendeeId: number) {
 }
 
 async function cancel(bookingId: number, user: AuthenticatedUser): Promise<BookingRow> {
-  return withTransaction(async (client) => {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
     const bookingLookup = await client.query<{ event_id: number }>(
       "SELECT event_id FROM bookings WHERE id = $1",
       [bookingId],
@@ -144,8 +158,18 @@ async function cancel(bookingId: number, user: AuthenticatedUser): Promise<Booki
        WHERE id = $1`,
       [eventId, booking.tickets_booked],
     );
+    await client.query("COMMIT");
     return cancelled;
-  });
+  } catch (error) {
+    try {
+      await client.query("ROLLBACK");
+    } catch (rollbackError) {
+      console.error("Booking cancellation rollback failed", rollbackError);
+    }
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 export const bookingService = { create, getMine, cancel };

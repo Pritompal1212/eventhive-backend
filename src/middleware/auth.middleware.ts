@@ -1,8 +1,10 @@
-import type { Request, RequestHandler } from "express";
-import jwt from "jsonwebtoken";
+import type {NextFunction, Request, RequestHandler } from "express";
 import type { JwtPayload } from "jsonwebtoken";
-import { env } from "../config/env.js";
+import jwt from "jsonwebtoken";
+import config from "../config/env.js";
 import { AppError } from "../utils/AppError.js";
+import { pool } from "../config/db.js";
+
 
 export type UserRole = "attendee" | "organizer";
 
@@ -56,7 +58,7 @@ export const requireAuth: RequestHandler = (req, _res, next) => {
   }
 
   try {
-    const payload = jwt.verify(token, env.JWT_SECRET);
+    const payload = jwt.verify(token, config.jwt_secret);
     if (typeof payload === "string" || !isAuthenticatedUser(payload)) {
       next(new AppError(401, "Invalid or expired authentication token"));
       return;

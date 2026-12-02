@@ -1,12 +1,12 @@
 import app from "./app.js";
-import { initializeDatabase, pool } from "./config/db.js";
-import { env } from "./config/env.js";
+import { initDB, pool } from "./config/db.js";
+import config from "./config/env.js";
 
 async function startServer(): Promise<void> {
-  await initializeDatabase();
+  await initDB();
 
-  const server = app.listen(env.PORT, () => {
-    console.log(`EventHive API listening on port ${env.PORT}`);
+  const server = app.listen(config.port, () => {
+    console.log(`EventHive API listening on port ${config.port}`);
   });
 
   const shutdown = (): void => {

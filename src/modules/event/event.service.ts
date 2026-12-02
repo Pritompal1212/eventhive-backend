@@ -1,5 +1,5 @@
 import type { PoolClient } from "pg";
-import { pool, withTransaction } from "../../config/db.js";
+import { pool } from "../../config/db.js";
 import type { AuthenticatedUser } from "../../middleware/auth.middleware.js";
 import { AppError } from "../../utils/AppError.js";
 
@@ -55,22 +55,20 @@ async function getSoldTickets(client: PoolClient, eventId: number): Promise<numb
 }
 
 async function create(input: EventInput, organizerId: number): Promise<EventRow> {
-  return withTransaction(async (client) => {
-    const result = await client.query<EventRow>(
-      `INSERT INTO events
-        (title, description, category, date, location, total_seats,
-         available_seats, price, organizer_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $6, $7, $8)
-       RETURNING ${columns}`,
-      [
-        input.title, input.description, input.category, input.date,
-        input.location, input.total_seats, input.price, organizerId,
-      ],
-    );
-    const event = result.rows[0];
-    if (!event) throw new Error("Event creation returned no record");
-    return event;
-  });
+  const result = await pool.query<EventRow>(
+    `INSERT INTO events
+      (title, description, category, date, location, total_seats,
+       available_seats, price, organizer_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $6, $7, $8)
+     RETURNING ${columns}`,
+    [
+      input.title, input.description, input.category, input.date,
+      input.location, input.total_seats, input.price, organizerId,
+    ],
+  );
+  const event = result.rows[0];
+  if (!event) throw new Error("Event creation returned no record");
+  return event;
 }
 
 async function getAll(search?: string): Promise<EventRow[]> {
@@ -127,7 +125,9 @@ async function update(
   fields: EventChanges,
   user: AuthenticatedUser,
 ): Promise<EventRow> {
-  return withTransaction(async (client) => {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
     const event = await findById(client, id, true);
     if (!event) throw new AppError(404, "Event not found");
     if (user.role !== "organizer" || event.organizer_id !== user.id) {
@@ -166,12 +166,24 @@ async function update(
     );
     const updated = result.rows[0];
     if (!updated) throw new Error("Event update returned no record");
+    await client.query("COMMIT");
     return updated;
-  });
+  } catch (error) {
+    try {
+      await client.query("ROLLBACK");
+    } catch (rollbackError) {
+      console.error("Event update rollback failed", rollbackError);
+    }
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 async function remove(id: number, user: AuthenticatedUser): Promise<void> {
-  await withTransaction(async (client) => {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
     const event = await findById(client, id, true);
     if (!event) throw new AppError(404, "Event not found");
     if (user.role !== "organizer" || event.organizer_id !== user.id) {
@@ -181,7 +193,17 @@ async function remove(id: number, user: AuthenticatedUser): Promise<void> {
       throw new AppError(400, "Cannot delete an event with confirmed bookings");
     }
     await client.query("DELETE FROM events WHERE id = $1", [id]);
-  });
+    await client.query("COMMIT");
+  } catch (error) {
+    try {
+      await client.query("ROLLBACK");
+    } catch (rollbackError) {
+      console.error("Event deletion rollback failed", rollbackError);
+    }
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 export const eventService = { create, getAll, getOne, update, remove };
