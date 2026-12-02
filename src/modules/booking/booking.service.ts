@@ -9,7 +9,7 @@ async function create(eventId: number, user: { id: number }, tickets: number) {
 
     // for update locks the row so two people can't take the last seat together
     const eventResult = await client.query(
-      "SELECT id, organizer_id, available_seats, date FROM events WHERE id = $1 FOR UPDATE",
+      "SELECT id, organizer_id, available_seats, date, price FROM events WHERE id = $1 FOR UPDATE",
       [eventId]
     );
     const event = eventResult.rows[0];
@@ -34,9 +34,9 @@ async function create(eventId: number, user: { id: number }, tickets: number) {
 
     const bookingResult = await client.query(
       `INSERT INTO bookings (event_id, attendee_id, tickets_booked, total_price, status)
-       SELECT $1, $2, $3, price * $3, 'confirmed' FROM events WHERE id = $1
+       VALUES ($1, $2, $3::int, $4::numeric * $3::int, 'confirmed')
        RETURNING id, event_id, attendee_id, tickets_booked, total_price, status, created_at, updated_at`,
-      [eventId, user.id, tickets]
+      [eventId, user.id, tickets, event.price]
     );
 
     await client.query("COMMIT");
