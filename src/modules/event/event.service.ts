@@ -58,7 +58,6 @@ async function getOne(id: number) {
     throw new AppError(404, "Event not found");
   }
 
-  // pull the organizer columns out and put them in a nested object
   const { organizer_name, organizer_email, ...event } = row;
 
   return {
@@ -77,7 +76,6 @@ async function update(id: number, fields: any, user: { id: number }) {
   try {
     await client.query("BEGIN");
 
-    // lock the event so a booking can't change the seats while we update
     const found = await client.query(
       "SELECT id, organizer_id FROM events WHERE id = $1 FOR UPDATE",
       [id]
@@ -94,7 +92,6 @@ async function update(id: number, fields: any, user: { id: number }) {
     const values: any[] = [];
     const updates: string[] = [];
 
-    // only these column names can ever go into the SQL text, values stay as $1, $2...
     const allowed = ["title", "description", "category", "date", "location", "total_seats", "price"];
     for (const key of allowed) {
       if (fields[key] !== undefined) {
@@ -103,7 +100,7 @@ async function update(id: number, fields: any, user: { id: number }) {
       }
     }
 
-    // if total seats changed, recalculate the available seats
+    // if total seats changed again calculate the available seats
     if (fields.total_seats !== undefined) {
       const soldResult = await client.query(
         `SELECT COALESCE(SUM(tickets_booked), 0)::INTEGER AS sold
@@ -166,9 +163,7 @@ async function remove(id: number, user: { id: number }) {
     }
 
     // cancelled bookings are deleted with it (ON DELETE CASCADE)
-    await client.query("DELETE FROM events WHERE id = $1", [id]);
-
-    await client.query("COMMIT");
+  
   } catch (error) {
     await client.query("ROLLBACK");
     throw error;

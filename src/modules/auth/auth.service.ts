@@ -19,7 +19,7 @@ interface LoginInput {
 }
 
 async function signup(input: SignupInput) {
-  // never store the plain password
+  // not stored the plain password
   const hashedPassword = await bcrypt.hash(input.password, 10);
 
   try {
@@ -31,7 +31,6 @@ async function signup(input: SignupInput) {
     );
     return result.rows[0];
   } catch (error: any) {
-    // 23505 = unique violation in Postgres, so the email already exists
     if (error.code === "23505") {
       throw new AppError(409, "Email already registered");
     }
@@ -46,7 +45,7 @@ async function login(input: LoginInput) {
   );
   const user = result.rows[0];
 
-  // same message for wrong email and wrong password, as the spec says
+  // same message for wrong email and wrong password
   if (!user) {
     throw new AppError(401, "Invalid email or password");
   }

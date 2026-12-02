@@ -7,7 +7,7 @@ export const pool = new Pool({
 });
 
 pool.on("error", (error) => {
-  console.error("Unexpected PostgreSQL error:", error);
+  console.error("unexpected PostgreSQL error:", error);
 });
 
 export const initDB = async () => {
@@ -43,7 +43,7 @@ export const initDB = async () => {
       )
     `);
 
-    // bookings table (deleting an event also deletes its bookings)
+    // bookings table
     await pool.query(`
       CREATE TABLE IF NOT EXISTS bookings (
         id SERIAL PRIMARY KEY,

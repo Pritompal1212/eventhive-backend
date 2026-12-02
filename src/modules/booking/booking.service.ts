@@ -6,14 +6,11 @@ async function create(eventId: number, user: { id: number }, tickets: number) {
 
   try {
     await client.query("BEGIN");
-
-    // for update locks the row so two people can't take the last seat together
     const eventResult = await client.query(
       "SELECT id, organizer_id, available_seats, date, price FROM events WHERE id = $1 FOR UPDATE",
       [eventId]
     );
     const event = eventResult.rows[0];
-
     if (!event) {
       throw new AppError(404, "Event not found");
     }
@@ -26,19 +23,16 @@ async function create(eventId: number, user: { id: number }, tickets: number) {
     if (event.available_seats < tickets) {
       throw new AppError(400, "Insufficient available seats for this event");
     }
-
     await client.query(
       "UPDATE events SET available_seats = available_seats - $2, updated_at = NOW() WHERE id = $1",
       [eventId, tickets]
     );
-
     const bookingResult = await client.query(
       `INSERT INTO bookings (event_id, attendee_id, tickets_booked, total_price, status)
        VALUES ($1, $2, $3::int, $4::numeric * $3::int, 'confirmed')
        RETURNING id, event_id, attendee_id, tickets_booked, total_price, status, created_at, updated_at`,
       [eventId, user.id, tickets, event.price]
     );
-
     await client.query("COMMIT");
     return bookingResult.rows[0];
   } catch (error) {

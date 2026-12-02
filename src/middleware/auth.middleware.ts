@@ -16,16 +16,16 @@ declare global {
   }
 }
 
-// roles is optional: auth() = any logged-in user, auth("organizer") = organizers only
+// roles is optional: auth = anyone for logged-in user and  auth("organizer") =for organizer only
 const auth = (...roles: UserRole[]) => {
   return (req: Request, _res: Response, next: NextFunction) => {
     const header = req.headers.authorization;
 
     if (!header) {
-      return next(new AppError(401, "Authentication token is required"));
+      return next(new AppError(401, "authentication token is required"));
     }
 
-    // accept both "Bearer <token>" and just "<token>"
+    // accept both barrer and token
     const token = header.startsWith("Bearer ") ? header.slice(7) : header;
 
     try {
@@ -33,16 +33,14 @@ const auth = (...roles: UserRole[]) => {
         id: number;
         role: UserRole;
       };
-
       req.user = { id: decoded.id, role: decoded.role };
 
       if (roles.length > 0 && !roles.includes(decoded.role)) {
         return next(new AppError(403, "Insufficient permissions"));
       }
-
       next();
     } catch {
-      next(new AppError(401, "Invalid or expired authentication token"));
+      next(new AppError(401, "invalid or expired authentication token"));
     }
   };
 };

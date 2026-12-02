@@ -11,7 +11,7 @@ const globalErrorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
     });
   }
 
-  // broken JSON in the request body
+  // broken json in the req body
   if (error.type === "entity.parse.failed") {
     return res.status(400).json({
       success: false,
@@ -19,7 +19,7 @@ const globalErrorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
     });
   }
 
-  // anything else is unexpected: log it, but don't leak details to the client
+  // unexpected: log it and return a generic 500 error
   console.error(error);
   res.status(500).json({
     success: false,

@@ -14,7 +14,7 @@ const createSchema = z.object({
   price: z.number().nonnegative(),
 });
 
-// same fields, but all optional, and at least one must be sent
+// same fields, but optional and at least one should be sent
 const updateSchema = createSchema
   .partial()
   .refine((data) => Object.keys(data).length > 0, {

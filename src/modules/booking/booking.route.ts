@@ -6,6 +6,6 @@ const bookingRoute = Router();
 
 bookingRoute.post("/", auth(), bookingController.create);
 bookingRoute.get("/", auth(), bookingController.getMine);
-bookingRoute.patch("/:id/cancel", auth(), bookingController.cancel);
+// bookingRoute.patch("/:id/cancel", auth(), bookingController.cancel);
 
 export default bookingRoute;

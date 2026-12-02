@@ -6,7 +6,7 @@ import { bookingService } from "./booking.service.js";
 
 const bookingSchema = z.object({
   event_id: z.number().int().positive(),
-  tickets_booked: z.number().int().positive("Must be at least 1"),
+  tickets_booked: z.number().int().positive("must be at least 1"),
 });
 
 export const create: RequestHandler = async (req, res) => {
@@ -16,7 +16,7 @@ export const create: RequestHandler = async (req, res) => {
     req.user!,
     input.tickets_booked
   );
-  sendSuccess(res, 201, "Tickets booked successfully", booking);
+  sendSuccess(res, 201, "Ticket booked successfully", booking);
 };
 
 export const getMine: RequestHandler = async (req, res) => {
@@ -24,8 +24,8 @@ export const getMine: RequestHandler = async (req, res) => {
   sendSuccess(res, 200, "Bookings retrieved successfully", bookings);
 };
 
-export const cancel: RequestHandler = async (req, res) => {
-  const id = validate(idSchema, req.params.id);
-  const booking = await bookingService.cancel(id, req.user!);
-  sendSuccess(res, 200, "Booking cancelled successfully", booking);
-};
+// export const cancel: RequestHandler = async (req, res) => {
+//   const id = validate(idSchema, req.params.id);
+//   const booking = await bookingService.cancel(id, req.user!);
+//   sendSuccess(res, 200, "Booking cancelled successfully", booking);
+// };

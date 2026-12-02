@@ -6,7 +6,7 @@ async function startServer(): Promise<void> {
   await initDB();
 
   const server = app.listen(config.port, () => {
-    console.log(`EventHive API listening on port ${config.port}`);
+    console.log(`eventHive API listening on port ${config.port}`);
   });
 
   const shutdown = (): void => {
