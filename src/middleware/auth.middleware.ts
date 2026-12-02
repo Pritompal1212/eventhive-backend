@@ -5,49 +5,33 @@ import { AppError } from "../utils/AppError.js";
 
 export type UserRole = "attendee" | "organizer";
 
-export interface AuthenticatedUser {
-  id: number;
-  role: UserRole;
-}
-
-export function getAuthenticatedUser(req: Request): AuthenticatedUser {
-  if (!req.user) throw new AppError(401, "Authentication token is required");
-  return req.user;
-}
-
+// roles is optional: auth() = any logged-in user, auth("organizer") = organizers only
 const auth = (...roles: UserRole[]) => {
   return (req: Request, _res: Response, next: NextFunction) => {
-    const authorization = req.headers.authorization?.trim();
-    const token = authorization?.toLowerCase().startsWith("bearer ")
-      ? authorization.slice(7).trim()
-      : authorization;
+    const header = req.headers.authorization;
 
-    if (!token) {
+    if (!header) {
       return next(new AppError(401, "Authentication token is required"));
     }
 
+    // accept both "Bearer <token>" and just "<token>"
+    const token = header.startsWith("Bearer ") ? header.slice(7) : header;
+
     try {
-      const payload = jwt.verify(token, config.jwt_secret);
-      if (
-        typeof payload === "string" ||
-        typeof payload.id !== "number" ||
-        !Number.isSafeInteger(payload.id) ||
-        payload.id < 1 ||
-        (payload.role !== "attendee" && payload.role !== "organizer")
-      ) {
-        return next(new AppError(401, "Invalid or expired authentication token"));
-      }
+      const decoded = jwt.verify(token, config.jwt_secret) as {
+        id: number;
+        role: UserRole;
+      };
 
-      const user = { id: payload.id, role: payload.role };
-      req.user = user;
+      req.user = { id: decoded.id, role: decoded.role };
 
-      if (roles.length > 0 && !roles.includes(user.role)) {
+      if (roles.length > 0 && !roles.includes(decoded.role)) {
         return next(new AppError(403, "Insufficient permissions"));
       }
 
-      return next();
+      next();
     } catch {
-      return next(new AppError(401, "Invalid or expired authentication token"));
+      next(new AppError(401, "Invalid or expired authentication token"));
     }
   };
 };
