@@ -4,9 +4,10 @@
   "description": "",
   "main": "index.js",
   "scripts": {
+    "start": "node dist/server.js",
     "dev": "tsx watch ./src/server.ts",
-    "build": "tsc",
-    "start": "node ./dist/server.js"
+    "build": "tsup",
+    "typecheck": "tsc --noEmit"
   },
   "keywords": [],
   "author": "",
@@ -16,6 +17,7 @@
     "@types/express": "^5.0.6",
     "@types/ms": "^2.1.0",
     "@types/node": "^24.10.1",
+    "tsup": "^9.0.0",
     "typescript": "^7.0.2"
   },
   "dependencies": {
