@@ -1,7 +1,7 @@
 import type { ErrorRequestHandler } from "express";
 import { AppError } from "../utils/AppError.js";
 
-const errorMiddleware: ErrorRequestHandler = (error, _req, res, _next) => {
+const globalErrorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
   if (error instanceof AppError) {
     res.status(error.statusCode).json({
       success: false,
@@ -11,13 +11,7 @@ const errorMiddleware: ErrorRequestHandler = (error, _req, res, _next) => {
     return;
   }
 
-  if (
-    error instanceof SyntaxError &&
-    typeof error === "object" &&
-    error !== null &&
-    "status" in error &&
-    error.status === 400
-  ) {
+  if (error instanceof SyntaxError && "status" in error && error.status === 400) {
     res.status(400).json({
       success: false,
       message: "Invalid JSON request body",
@@ -25,11 +19,11 @@ const errorMiddleware: ErrorRequestHandler = (error, _req, res, _next) => {
     return;
   }
 
-  console.error("Unhandled request error", error);
+  console.error(error instanceof Error ? error.stack : error);
   res.status(500).json({
     success: false,
     message: "Internal Server Error",
   });
 };
 
-export default errorMiddleware;
+export default globalErrorHandler;

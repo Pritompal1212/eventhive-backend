@@ -1,10 +1,7 @@
-import type {NextFunction, Request, RequestHandler } from "express";
-import type { JwtPayload } from "jsonwebtoken";
+import type { NextFunction, Request, Response } from "express";
 import jwt from "jsonwebtoken";
 import config from "../config/env.js";
 import { AppError } from "../utils/AppError.js";
-import { pool } from "../config/db.js";
-
 
 export type UserRole = "attendee" | "organizer";
 
@@ -18,68 +15,41 @@ export function getAuthenticatedUser(req: Request): AuthenticatedUser {
   return req.user;
 }
 
-declare global {
-  namespace Express {
-    interface Request {
-      user?: AuthenticatedUser;
+const auth = (...roles: UserRole[]) => {
+  return (req: Request, _res: Response, next: NextFunction) => {
+    const authorization = req.headers.authorization?.trim();
+    const token = authorization?.toLowerCase().startsWith("bearer ")
+      ? authorization.slice(7).trim()
+      : authorization;
+
+    if (!token) {
+      return next(new AppError(401, "Authentication token is required"));
     }
-  }
-}
 
-function extractToken(authorization: string | undefined): string | null {
-  if (!authorization) {
-    return null;
-  }
+    try {
+      const payload = jwt.verify(token, config.jwt_secret);
+      if (
+        typeof payload === "string" ||
+        typeof payload.id !== "number" ||
+        !Number.isSafeInteger(payload.id) ||
+        payload.id < 1 ||
+        (payload.role !== "attendee" && payload.role !== "organizer")
+      ) {
+        return next(new AppError(401, "Invalid or expired authentication token"));
+      }
 
-  const value = authorization.trim();
-  if (/^Bearer\b/i.test(value)) {
-    const match = /^Bearer\s+(\S+)$/i.exec(value);
-    return match?.[1] ?? null;
-  }
+      const user = { id: payload.id, role: payload.role };
+      req.user = user;
 
-  return value && !/\s/.test(value) ? value : null;
-}
+      if (roles.length > 0 && !roles.includes(user.role)) {
+        return next(new AppError(403, "Insufficient permissions"));
+      }
 
-function isAuthenticatedUser(value: string | JwtPayload): value is JwtPayload & AuthenticatedUser {
-  return (
-    typeof value === "object" &&
-    typeof value.id === "number" &&
-    Number.isSafeInteger(value.id) &&
-    value.id > 0 &&
-    (value.role === "attendee" || value.role === "organizer")
-  );
-}
-
-export const requireAuth: RequestHandler = (req, _res, next) => {
-  const token = extractToken(req.get("authorization"));
-  if (!token) {
-    next(new AppError(401, "Authentication token is required"));
-    return;
-  }
-
-  try {
-    const payload = jwt.verify(token, config.jwt_secret);
-    if (typeof payload === "string" || !isAuthenticatedUser(payload)) {
-      next(new AppError(401, "Invalid or expired authentication token"));
-      return;
+      return next();
+    } catch {
+      return next(new AppError(401, "Invalid or expired authentication token"));
     }
-    req.user = { id: payload.id, role: payload.role };
-    next();
-  } catch {
-    next(new AppError(401, "Invalid or expired authentication token"));
-  }
+  };
 };
 
-export function requireRole(role: UserRole): RequestHandler {
-  return (req, _res, next) => {
-    if (!req.user) {
-      next(new AppError(401, "Authentication token is required"));
-      return;
-    }
-    if (req.user.role !== role) {
-      next(new AppError(403, "Insufficient permissions"));
-      return;
-    }
-    next();
-  };
-}
+export default auth;
