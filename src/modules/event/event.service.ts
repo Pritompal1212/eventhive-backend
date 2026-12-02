@@ -162,8 +162,8 @@ async function remove(id: number, user: { id: number }) {
       throw new AppError(400, "Cannot delete an event with confirmed bookings");
     }
 
-    // cancelled bookings are deleted with it (ON DELETE CASCADE)
-  
+    await client.query("DELETE FROM events WHERE id = $1", [id]);
+    await client.query("COMMIT");
   } catch (error) {
     await client.query("ROLLBACK");
     throw error;
